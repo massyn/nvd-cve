@@ -2,7 +2,7 @@
 
 [![Daily Build](https://github.com/massyn/nvd-cve/actions/workflows/schedule.yml/badge.svg)](https://github.com/massyn/nvd-cve/actions/workflows/schedule.yml)
 
-![healthchecks.io](https://img.shields.io/endpoint?url=https%3A%2F%2Fhealthchecks.io%2Fbadge%2F61d25b8d-b7af-4c80-8c01-016f62%2FAhNSx3mC.shields)
+![nvd-cve-db](https://healthchecks.io/b/2/214fd590-c1d0-49b3-b692-ac0a1d5a56e9.svg)
 
 An automated sync of the [NVD API](https://nvd.nist.gov/developers/vulnerabilities) into this repository as raw JSON files, one per CVE, under `database/<year>/CVE-*.json`.
 
