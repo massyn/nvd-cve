@@ -48,7 +48,7 @@ def sync(
     full, so no CVE is downloaded twice. If no_refresh is True, CVEs that
     already have a cached JSON file are left untouched.
     """
-    client.migrate_flat_files()
+    client.migrate_layout()
 
     meta = client.load_meta()
     now = datetime.now(timezone.utc).replace(microsecond=0)
@@ -88,6 +88,7 @@ def sync(
     if newest is not None:
         meta["last_modified"] = newest.isoformat()
     client.save_meta(meta)
+    client.append_history(new=added, updated=updated)
     logger.info(
         "Sync complete, last_run %s, newest lastModified received %s",
         meta["last_run"], meta.get("last_modified"),
