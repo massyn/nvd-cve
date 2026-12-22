@@ -61,3 +61,14 @@ jobs:
 
     - name: Ping healthcheck
       run: curl --fail -s "${{ secrets.HEALTHCHECK }}"
+
+    - name: Notify ntfy (failure)
+      if: failure()
+      continue-on-error: true
+      run: |
+        curl -fsS --max-time 20 \
+          -H "Title: cve" \
+          -H "Priority: high" \
+          -H "Tags: rotating_light" \
+          -d "Data update failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+          "https://ntfy.sh/${{ secrets.NTFY_BUILD }}"
