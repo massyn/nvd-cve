@@ -109,3 +109,38 @@ def test_falls_back_to_last_run_from_older_meta(client):
     nvd_get = run_sync(client, page(), overlap=timedelta(minutes=60))
 
     assert nvd_get.call_args.args[0]["lastModStartDate"] == "2026-10-30T07:16:04+00:00"
+
+
+@pytest.mark.parametrize(
+    ("cve_id", "bucket"),
+    [("CVE-2026-0293", "0xxx"), ("CVE-2025-1023", "1xxx"), ("CVE-2026-97861", "97xxx")],
+)
+def test_cve_path_uses_thousands_folder(client, tmp_path, cve_id, bucket):
+    year = cve_id.split("-")[1]
+    assert client.cve_path(cve_id) == str(tmp_path / year / bucket / f"{cve_id}.json")
+
+
+def test_migrates_older_layouts(client, tmp_path):
+    (tmp_path / "2026").mkdir()
+    (tmp_path / "2026" / "CVE-2026-1023.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "CVE-2025-0002.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "meta.json").write_text("{}", encoding="utf-8")
+
+    client.migrate_layout()
+    client.migrate_layout()
+
+    assert (tmp_path / "2026" / "1xxx" / "CVE-2026-1023.json").exists()
+    assert (tmp_path / "2025" / "0xxx" / "CVE-2025-0002.json").exists()
+    assert (tmp_path / "meta.json").exists()
+    assert not (tmp_path / "2026" / "CVE-2026-1023.json").exists()
+
+
+def test_appends_a_history_row_every_run(client, tmp_path):
+    client.save_meta({"last_modified": "2026-10-30T08:00:00+00:00"})
+    run_sync(client, page(record("CVE-2026-0001", "2026-10-30T08:10:00.000")))
+    run_sync(client, page())
+
+    lines = (tmp_path / "history.csv").read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "datetime,total,new,updated"
+    assert [line.split(",")[1:] for line in lines[1:]] == [["1", "1", "0"], ["1", "0", "0"]]
+    datetime.strptime(lines[1].split(",")[0], "%Y-%m-%d %H:%M:%S")

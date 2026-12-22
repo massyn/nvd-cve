@@ -1,5 +1,6 @@
 """Client for fetching CVE data from the NVD API and caching it locally."""
 
+import csv
 import http.client
 import json
 import logging
@@ -90,8 +91,8 @@ class EtaTracker:
 class NVDClient:
     """Talks to the NVD REST API and maintains a local JSON cache of CVEs.
 
-    CVEs are stored as database/{year}/{CVE-ID}.json, with a meta.json
-    tracking the last successful sync timestamp.
+    CVEs are stored as database/{year}/{thousands}xxx/{CVE-ID}.json, with a
+    meta.json tracking the last successful sync timestamp.
     """
 
     def __init__(
@@ -102,6 +103,7 @@ class NVDClient:
     ):
         self.db_dir = db_dir
         self.meta_path = os.path.join(db_dir, "meta.json")
+        self.history_path = os.path.join(db_dir, "history.csv")
         self.api_key = (api_key or os.environ.get("NVD_API_KEY") or "").strip() or None
         # NVD rate limits: 5 requests / 30s without an API key, 50 requests / 30s with one.
         self.rate_limit_requests = 50 if self.api_key else 5
@@ -117,28 +119,37 @@ class NVDClient:
     def cve_year(cve_id: str) -> str:
         return cve_id.split("-")[1]
 
-    def cve_path(self, cve_id: str) -> str:
-        return os.path.join(self.db_dir, self.cve_year(cve_id), f"{cve_id}.json")
+    @staticmethod
+    def cve_bucket(cve_id: str) -> str:
+        """Return the thousands folder for a CVE, e.g. CVE-2026-1023 is in 1xxx."""
+        return f"{int(cve_id.split('-')[2]) // 1000}xxx"
 
-    def migrate_flat_files(self) -> None:
-        """Move any CVEs cached directly under db_dir (old flat layout) into
-        their db_dir/{year}/ subfolder."""
+    def cve_path(self, cve_id: str) -> str:
+        return os.path.join(
+            self.db_dir, self.cve_year(cve_id), self.cve_bucket(cve_id), f"{cve_id}.json"
+        )
+
+    def migrate_layout(self) -> None:
+        """Move CVEs cached in an older layout (directly under db_dir, or
+        directly under db_dir/{year}) into db_dir/{year}/{thousands}xxx/."""
         if not os.path.isdir(self.db_dir):
             return
 
+        folders = [self.db_dir] + [
+            entry.path for entry in os.scandir(self.db_dir) if entry.is_dir()
+        ]
         moved = 0
-        for filename in os.listdir(self.db_dir):
-            if not (filename.startswith("CVE-") and filename.endswith(".json")):
-                continue
-            cve_id = filename[: -len(".json")]
-            old_path = os.path.join(self.db_dir, filename)
-            new_path = self.cve_path(cve_id)
-            os.makedirs(os.path.dirname(new_path), exist_ok=True)
-            os.replace(old_path, new_path)
-            moved += 1
+        for folder in folders:
+            for filename in os.listdir(folder):
+                if not (filename.startswith("CVE-") and filename.endswith(".json")):
+                    continue
+                new_path = self.cve_path(filename[: -len(".json")])
+                os.makedirs(os.path.dirname(new_path), exist_ok=True)
+                os.replace(os.path.join(folder, filename), new_path)
+                moved += 1
 
         if moved:
-            logger.info("Migrated %d CVE file(s) into year subfolders", moved)
+            logger.info("Migrated %d CVE file(s) into thousands subfolders", moved)
 
     def cached_last_modified(self, cve_id: str) -> datetime | None:
         """Return the lastModified timestamp of the cached CVE, or None if not cached."""
@@ -168,6 +179,27 @@ class NVDClient:
         os.makedirs(self.db_dir, exist_ok=True)
         with open(self.meta_path, "w", encoding="utf-8", newline="\n") as f:
             json.dump(meta, f, indent=2)
+
+    def count_cves(self) -> int:
+        return sum(
+            filename.startswith("CVE-") and filename.endswith(".json")
+            for _root, _dirs, files in os.walk(self.db_dir)
+            for filename in files
+        )
+
+    def append_history(self, new: int, updated: int) -> None:
+        """Add this run's counts to history.csv, creating it with a header if needed.
+
+        The datetime column is in UTC.
+        """
+        os.makedirs(self.db_dir, exist_ok=True)
+        is_new_file = not os.path.exists(self.history_path)
+        with open(self.history_path, "a", encoding="utf-8", newline="") as f:
+            writer = csv.writer(f, lineterminator="\n")
+            if is_new_file:
+                writer.writerow(["datetime", "total", "new", "updated"])
+            now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            writer.writerow([now, self.count_cves(), new, updated])
 
     # -- NVD API access -------------------------------------------------------
 
