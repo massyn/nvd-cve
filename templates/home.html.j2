@@ -1,0 +1,343 @@
+{% extends "base.html.j2" %}
+{% set active_page = "home" %}
+
+{% block title %}CVE Remediation Snapshot{% endblock %}
+
+{% block hero %}
+  <div class="hero py-5 mb-5">
+    <div class="container">
+      <p class="section-eyebrow text-white-50 mb-2">Vulnerability Intelligence</p>
+      <h1 class="mb-3">A remediation-focused view of the NVD</h1>
+      <p class="text-muted mb-0" style="max-width: 46rem;">
+        This is not the CVE database itself: it is a curated snapshot of the columns most useful
+        for prioritising vulnerability remediation (severity, attack vector, exploitation state and
+        patch availability), derived from the
+        <a class="link-light" href="https://nvd.nist.gov/" target="_blank" rel="noopener">National Vulnerability Database (NVD)</a>.
+        The NVD is the U.S. government repository of standards-based vulnerability data, maintained by NIST,
+        and is the authoritative source for CVE records, so this snapshot should always be verified
+        against it. All timestamps are in UTC.
+      </p>
+    </div>
+  </div>
+{% endblock %}
+
+{% block content %}
+  <div class="row row-cols-1 row-cols-md-3 g-4 mb-4">
+    <div class="col">
+      <div class="card stat-card h-100">
+        <div class="card-body">
+          <h5 class="card-title">Last Published CVE</h5>
+          <p class="card-text fs-4 mb-1"><a href="{{ last_published_url }}">{{ last_published_cve }}</a></p>
+          <p class="card-text text-muted mb-0">{{ last_published_date }}</p>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card stat-card h-100">
+        <div class="card-body">
+          <h5 class="card-title">Last Modified CVE</h5>
+          <p class="card-text fs-4 mb-1"><a href="{{ last_modified_url }}">{{ last_modified_cve }}</a></p>
+          <p class="card-text text-muted mb-0">{{ last_modified_date }}</p>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card stat-card h-100">
+        <div class="card-body">
+          <h5 class="card-title">Records Tracked</h5>
+          <p class="card-text fs-4 mb-1">{{ "{:,}".format(record_count) }}</p>
+          <p class="card-text text-muted mb-0">across every year since 1999</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-4 border-start border-4 border-danger" id="urgent">
+    <div class="card-body">
+      <h2 class="h4 card-title">Urgent: actively exploited, remotely reachable CVEs</h2>
+      <p class="card-text text-muted">
+        Flagged in the last {{ emergency_days }} days: being exploited (CISA KEV or SSVC active), over the
+        network, with no credentials and no user interaction. CVSS severity is deliberately not a filter.
+        Limited to Windows, Linux, common server software and internet-facing appliances.
+        If you run one of these where the internet can reach it, patch it now.
+      </p>
+      {% if emergencies %}
+        <p class="fw-semibold text-danger">{{ emergencies | length }} to check against what you run.</p>
+        <div class="table-responsive" style="max-height: 28rem;">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="sticky-top">
+              <tr><th>Flagged</th><th>CVE</th><th>Product</th><th>CVSS</th><th>EPSS</th><th>Source</th></tr>
+            </thead>
+            <tbody>
+              {% for row in emergencies %}
+                <tr>
+                  <td class="text-nowrap">{{ row.flagged }}</td>
+                  <td class="text-nowrap"><a href="{{ row.cve_url }}">{{ row.cve_id }}</a></td>
+                  <td>{{ row.product }}</td>
+                  <td>{{ row.base_score }}</td>
+                  <td>{{ row.epss }}</td>
+                  <td>{{ "KEV" if row.is_kev == "1" else "SSVC" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="fw-semibold text-success mb-0">No CVEs currently meet these criteria.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <p class="section-eyebrow mt-5 mb-2">Last {{ chart_data.months | length }} months</p>
+  <h2 class="h4 mb-4">What's happening in the NVD</h2>
+
+  <div class="row row-cols-1 row-cols-lg-2 g-4 mb-5">
+    <div class="col">
+      <div class="card h-100">
+        <div class="card-body">
+          <h5 class="card-title">Monthly publish volume</h5>
+          <p class="card-text text-muted small mb-3">New CVEs published per month.</p>
+          <div style="position: relative; height: 260px;">
+            <canvas id="chart-volume" role="img" aria-label="Line chart of CVEs published per month over the last {{ chart_data.months | length }} months"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card h-100">
+        <div class="card-body">
+          <h5 class="card-title">Actively exploited (KEV)</h5>
+          <p class="card-text text-muted small mb-3">CVEs added to CISA's Known Exploited Vulnerabilities catalog per month.</p>
+          <div style="position: relative; height: 260px;">
+            <canvas id="chart-kev" role="img" aria-label="Bar chart of CVEs added to the CISA KEV catalog per month over the last {{ chart_data.months | length }} months"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card h-100">
+        <div class="card-body">
+          <h5 class="card-title">Severity mix over time</h5>
+          <p class="card-text text-muted small mb-3">CVSS base severity of newly published CVEs, by month.</p>
+          <div style="position: relative; height: 260px;">
+            <canvas id="chart-severity" role="img" aria-label="Stacked bar chart of CVE severity mix per month over the last {{ chart_data.months | length }} months"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card h-100">
+        <div class="card-body">
+          <h5 class="card-title">CVE status over time</h5>
+          <p class="card-text text-muted small mb-3">Current NVD status of the CVEs published each month, as a percentage of that month's volume.</p>
+          <div style="position: relative; height: 260px;">
+            <canvas id="chart-status" role="img" aria-label="100% stacked bar chart of CVE status as a percentage of monthly volume over the last {{ chart_data.months | length }} months"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card h-100">
+        <div class="card-body">
+          <h5 class="card-title">Top weaknesses &amp; attack vectors</h5>
+          <p class="card-text text-muted small mb-3">Dominant CWE categories and attack vector exposure, last {{ chart_data.months | length }} months.</p>
+          <div class="row row-cols-1 row-cols-sm-2 g-3">
+            <div class="col">
+              <div style="position: relative; height: 220px;">
+                <canvas id="chart-cwe" role="img" aria-label="Donut chart of the top CWE weakness categories"></canvas>
+              </div>
+            </div>
+            <div class="col">
+              <div style="position: relative; height: 220px;">
+                <canvas id="chart-vector" role="img" aria-label="Donut chart of attack vector breakdown"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row row-cols-1 row-cols-md-3 g-4">
+    <div class="col">
+      <div class="card h-100">
+        <div class="card-body">
+          <h5 class="card-title">📐 Schema</h5>
+          <p class="card-text text-muted">
+            See every column in the snapshot, with a preview of sample rows.
+          </p>
+          <a href="schema.html" class="btn btn-outline-primary btn-sm">View schema</a>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card h-100">
+        <div class="card-body">
+          <h5 class="card-title">⬇️ Downloads</h5>
+          <p class="card-text text-muted">
+            Load every page straight from the manifest, with ready-made examples for Python, dbt and posture.
+          </p>
+          <a href="downloads.html" class="btn btn-outline-primary btn-sm">View downloads</a>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card h-100">
+        <div class="card-body">
+          <h5 class="card-title">💡 Now What?</h5>
+          <p class="card-text text-muted">
+            Worked examples for turning this snapshot into an actual remediation priority list.
+          </p>
+          <a href="now-what.html" class="btn btn-outline-primary btn-sm">View examples</a>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script id="chart-data" type="application/json">{{ chart_data_json | safe }}</script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script>
+    (function () {
+      const data = JSON.parse(document.getElementById("chart-data").textContent);
+
+      const ink = "#52514e";
+      const grid = "#e1e0d9";
+      const seriesBlue = "#2a78d6";
+      const statusCritical = "#d03b3b";
+      const statusSerious = "#ec835a";
+      const statusWarning = "#fab219";
+      const statusGood = "#0ca30c";
+      const categorical = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"];
+
+      Chart.defaults.color = ink;
+      Chart.defaults.borderColor = grid;
+      Chart.defaults.font.family = "system-ui, -apple-system, 'Segoe UI', sans-serif";
+
+      const monthLabels = data.months.map((m) => {
+        const [year, month] = m.split("-");
+        return new Date(Number(year), Number(month) - 1, 1).toLocaleDateString(undefined, { month: "short", year: "2-digit" });
+      });
+
+      new Chart(document.getElementById("chart-volume"), {
+        type: "line",
+        data: {
+          labels: monthLabels,
+          datasets: [{
+            label: "CVEs published",
+            data: data.monthly_volume,
+            borderColor: seriesBlue,
+            backgroundColor: seriesBlue,
+            borderWidth: 2,
+            pointRadius: 0,
+            tension: 0.25,
+          }],
+        },
+        options: {
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } },
+        },
+      });
+
+      new Chart(document.getElementById("chart-kev"), {
+        type: "bar",
+        data: {
+          labels: monthLabels,
+          datasets: [{
+            label: "Added to CISA KEV",
+            data: data.kev_counts,
+            backgroundColor: statusCritical,
+            borderRadius: 4,
+          }],
+        },
+        options: {
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } },
+        },
+      });
+
+      new Chart(document.getElementById("chart-severity"), {
+        type: "bar",
+        data: {
+          labels: monthLabels,
+          datasets: [
+            { label: "Critical", data: data.severity_series.CRITICAL, backgroundColor: statusCritical },
+            { label: "High", data: data.severity_series.HIGH, backgroundColor: statusSerious },
+            { label: "Medium", data: data.severity_series.MEDIUM, backgroundColor: statusWarning },
+            { label: "Low", data: data.severity_series.LOW, backgroundColor: statusGood },
+          ],
+        },
+        options: {
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } } },
+          scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
+        },
+      });
+
+      const statusColours = {
+        "Rejected": statusCritical,
+        "Deferred": statusSerious,
+        "Awaiting Analysis": statusWarning,
+        "Received": "#c9a227",
+        "Undergoing Analysis": "#1baf7a",
+        "Analyzed": statusGood,
+        "Modified": seriesBlue,
+        "Reanalysis": "#4a3aa7",
+      };
+      new Chart(document.getElementById("chart-status"), {
+        type: "bar",
+        data: {
+          labels: monthLabels,
+          datasets: data.status_labels.map((status, i) => ({
+            label: status,
+            data: data.status_percent[status],
+            counts: data.status_counts[status],
+            backgroundColor: statusColours[status] || categorical[i % categorical.length],
+          })),
+        },
+        options: {
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom", labels: { boxWidth: 12 } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}% (${ctx.dataset.counts[ctx.dataIndex].toLocaleString()})`,
+              },
+            },
+          },
+          scales: {
+            x: { stacked: true },
+            y: { stacked: true, beginAtZero: true, max: 100, ticks: { callback: (v) => v + "%" } },
+          },
+        },
+      });
+
+      new Chart(document.getElementById("chart-cwe"), {
+        type: "doughnut",
+        data: {
+          labels: data.cwe_labels,
+          datasets: [{ data: data.cwe_counts, backgroundColor: categorical, borderColor: "#fff", borderWidth: 2 }],
+        },
+        options: {
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 10 } } } },
+        },
+      });
+
+      new Chart(document.getElementById("chart-vector"), {
+        type: "doughnut",
+        data: {
+          labels: data.attack_vector_labels,
+          datasets: [{ data: data.attack_vector_counts, backgroundColor: categorical, borderColor: "#fff", borderWidth: 2 }],
+        },
+        options: {
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 10 } } } },
+        },
+      });
+    })();
+  </script>
+{% endblock %}
