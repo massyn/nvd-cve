@@ -1,0 +1,36 @@
+# Products that appear in the urgent CVE table on the home page.
+# One pattern per line, matched against the cve_summary "product" column,
+# ignoring case. "*" matches any run of characters.
+
+# Operating systems
+windows*
+linux
+linux_kernel
+
+# Web, remote access and application servers
+http_server
+nginx
+internet_information_services
+openssh
+tomcat
+exchange_server
+sharepoint_server*
+weblogic_server
+netweaver*
+
+# Firewalls, VPNs, load balancers and mail gateways
+fortios*
+fortiproxy*
+fortiweb*
+pan-os
+adaptive_security_appliance*
+firepower_threat_defense*
+ios_xe
+asyncos
+big-ip*
+netscaler*
+connect_secure
+policy_secure
+sonicos
+sma*_firmware
+email_security_gateway*

@@ -1,0 +1,59 @@
+{% extends "base.html.j2" %}
+{% set active_page = "manifest" %}
+
+{% block title %}Manifest: CVE Remediation Snapshot{% endblock %}
+
+{% block hero %}
+  <div class="hero py-4 mb-5">
+    <div class="container">
+      <p class="section-eyebrow text-white-50 mb-2">Reference</p>
+      <h1 class="mb-0">Manifest</h1>
+    </div>
+  </div>
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-4">
+    <div class="card-body">
+      <h5 class="card-title">What it is</h5>
+      <p class="card-text text-muted mb-0">
+        <a href="{{ manifest_filename }}">{{ manifest_filename }}</a> is a single, self-describing
+        JSON file: point a system at it and it knows both the schema and the full file list for
+        every table, without needing this website. It holds one entry per table, and
+        nothing else. Each entry carries <code>generated_at</code> (UTC), <code>rows</code> (the
+        table's total row count), <code>schema</code> (column name, type, description) and
+        <code>files.csv</code> (every published gzip-compressed CSV URL).
+      </p>
+    </div>
+  </div>
+
+  {% for table_name, table in manifest.items() %}
+  <div class="card mb-4">
+    <div class="card-body">
+      <h5 class="card-title"><code>{{ table_name }}</code></h5>
+      <p class="card-text text-muted">
+        {{ "{:,}".format(table.rows) }} rows, generated {{ table.generated_at }} UTC.
+        {{ table.schema | length }} schema field(s) (see <a href="schema.html">Schema</a>),
+        {{ table.files.csv | length }} csv.gz file(s).
+      </p>
+      <h6>files</h6>
+      <p class="card-text text-muted">
+        <code>files.csv</code> lists every page's full URL for
+        this table, in page order (most recently modified CVEs first), e.g. <code>{{ table.files.csv[0] }}</code>. See
+        <a href="downloads.html#dbt">Downloads</a> for a script that fetches them all.
+      </p>
+      <pre class="bg-body-tertiary p-3 rounded mb-0"><code>curl -fsSL {{ site_url }}/{{ manifest_filename }} | jq '.{{ table_name }}.files.csv'</code></pre>
+    </div>
+  </div>
+  {% endfor %}
+
+  <div class="card mb-4">
+    <div class="card-body">
+      <h5 class="card-title">💡 What's next?</h5>
+      <p class="card-text text-muted mb-0">
+        For a full column reference, see <a href="schema.html">Schema</a>; for the plain file
+        listing without JSON, see <a href="downloads.html">Downloads</a>.
+      </p>
+    </div>
+  </div>
+{% endblock %}

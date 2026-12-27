@@ -1,0 +1,22 @@
+{% extends "base.html.j2" %}
+{% set active_page = "cve" %}
+
+{% block title %}CVE: CVE Remediation Snapshot{% endblock %}
+
+{% block content %}
+  <form class="row g-2 mb-4" action="cve.html" method="get" role="search">
+    <div class="col-sm-6 col-md-4">
+      <input class="form-control" type="search" name="id" id="cve-id" placeholder="CVE-2026-109081" aria-label="CVE number" required>
+    </div>
+    <div class="col-auto">
+      <button class="btn btn-primary" type="submit">Look up</button>
+    </div>
+  </form>
+
+  <div id="cve" aria-live="polite"></div>
+  <noscript><p>This page needs JavaScript to load the CVE record.</p></noscript>
+{% endblock %}
+
+{% block scripts %}
+  <script src="cve.js"></script>
+{% endblock %}

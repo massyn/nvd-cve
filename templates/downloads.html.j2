@@ -1,0 +1,111 @@
+{% extends "base.html.j2" %}
+{% set active_page = "downloads" %}
+
+{% block title %}Downloads: CVE Remediation Snapshot{% endblock %}
+
+{% block hero %}
+  <div class="hero py-4 mb-5">
+    <div class="container">
+      <p class="section-eyebrow text-white-50 mb-2">Data</p>
+      <h1 class="mb-0">Downloads</h1>
+    </div>
+  </div>
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-4">
+    <div class="card-body">
+      <h5 class="card-title">How the data is published</h5>
+      <p class="card-text text-muted">
+        Both tables are published as numbered, gzip-compressed CSV pages, sorted so the most recently
+        modified CVEs come first. A new page starts whenever a file approaches the deploy size limit, so
+        the number of pages grows with the data. Start from
+        <a href="{{ manifest_filename }}">{{ manifest_filename }}</a>: it lists every page for each
+        table, in order, so your code never has to guess how many exist (see
+        <a href="manifest.html">Manifest</a>). Generated {{ generated_at }} UTC.
+      </p>
+      <p class="card-text text-muted mb-0">
+        <code>cve_summary</code> is one row per CVE. <code>cve_cpe</code> is a child table keyed by
+        <code>cve_id</code>, with one row per CPE match and multiple rows per CVE where a CVE
+        affects multiple CPEs (see the <a href="schema.html">schema</a>).
+      </p>
+    </div>
+  </div>
+
+  <div class="card mb-4" id="python">
+    <div class="card-body">
+      <h5 class="card-title">Using with Python</h5>
+      <p class="card-text text-muted">
+        Read the manifest, then fetch and decompress each page it lists for a table. Requires
+        <code>requests</code>.
+      </p>
+      <pre class="bg-body-tertiary p-3 rounded mb-0"><code>import csv
+import gzip
+import io
+
+import requests
+
+ENDPOINT = "{{ site_url }}"
+
+manifest = requests.get(f"{ENDPOINT}/{{ manifest_filename }}").json()
+
+rows = []
+for url in manifest["cve_summary"]["files"]["csv"]:  # or "cve_cpe"
+    data = gzip.decompress(requests.get(url).content).decode("utf-8")
+    rows.extend(csv.DictReader(io.StringIO(data)))
+
+print(len(rows), "rows")</code></pre>
+    </div>
+  </div>
+
+  <div class="card mb-4" id="dbt">
+    <div class="card-body">
+      <h5 class="card-title">Using with dbt</h5>
+      <p class="card-text text-muted">
+        To use a dataset as a <a href="https://docs.getdbt.com/docs/build/seeds" target="_blank" rel="noopener">dbt seed</a>,
+        stitch the pages together into your project's <code>seeds/</code> directory. Rather than
+        guessing at a page count, fetch <a href="{{ manifest_filename }}">{{ manifest_filename }}</a>
+        and download every file it lists under the table's <code>files.csv</code>, decompressing and
+        appending each in turn (keeping the header from the first file only). Requires
+        <code>jq</code>.
+      </p>
+      <pre class="bg-body-tertiary p-3 rounded mb-0"><code>table=cve_summary  # or cve_cpe
+dest="seeds/${table}.csv"
+: &gt; "$dest"
+for url in $(curl -fsSL {{ site_url }}/{{ manifest_filename }} | jq -r ".${table}.files.csv[]"); do
+    if [ -s "$dest" ]; then
+        curl -fsSL "$url" | gunzip | tail -n +2 &gt;&gt; "$dest"
+    else
+        curl -fsSL "$url" | gunzip &gt; "$dest"
+    fi
+done
+dbt seed --select "$table"</code></pre>
+    </div>
+  </div>
+
+  <div class="card mb-4" id="posture">
+    <div class="card-body">
+      <h5 class="card-title">Using with a posture collector</h5>
+      <p class="card-text text-muted">
+        If you already use <a href="https://github.com/massyn/posture" target="_blank" rel="noopener">posture</a>,
+        its <code>cve_db</code> collector does the same thing for you: it reads
+        <a href="{{ manifest_filename }}">{{ manifest_filename }}</a> and loads a table's pages into a
+        <code>pandas.DataFrame</code>. No credentials are needed, because the dataset is public:
+      </p>
+      <pre class="bg-body-tertiary p-3 rounded mb-0"><code>from posture import CCM
+
+ccm = CCM("cve_db")                    # no credentials needed — public dataset
+df = ccm.collect("cve_summary")        # or "cve_cpe"</code></pre>
+    </div>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-body">
+      <h5 class="card-title">💡 What's next?</h5>
+      <p class="card-text text-muted mb-0">
+        Once you've got the files, see <a href="now-what.html">Now What?</a> for worked queries
+        that turn this data into an actual remediation priority list.
+      </p>
+    </div>
+  </div>
+{% endblock %}
