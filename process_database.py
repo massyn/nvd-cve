@@ -482,7 +482,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=DEFAULT_MAX_PAGE_MB,
         help=(
             "Start a new <table>.<page>.csv.gz file once the current one reaches this many MiB "
-            f"(default: {DEFAULT_MAX_PAGE_MB}; Cloudflare Pages rejects files over 25 MiB)."
+            f"(default: {DEFAULT_MAX_PAGE_MB})."
         ),
     )
     return parser.parse_args(argv)

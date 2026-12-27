@@ -1,7 +1,7 @@
 """Size-capped, paged gzip CSV datasets: <prefix>.<page>.csv.gz, numbered from 1.
 
 A table is split across as many pages as needed to keep every file under a
-byte limit (Cloudflare Pages rejects files over 25 MiB). Rows are written in
+byte limit, so no single download gets too large. Rows are written in
 the order given, so page 1 holds whatever the caller sorted first.
 """
 
