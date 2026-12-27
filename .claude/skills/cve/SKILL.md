@@ -25,8 +25,11 @@ Normalise the identifier to upper case (`CVE-2026-0006`). The year is the second
 2. **Fallback: the massyn/nvd-cve mirror** - when NVD fails (timeout, 403, 503, rate limit):
 
    ```bash
-   curl -sf -m 30 "https://raw.githubusercontent.com/massyn/nvd-cve/refs/heads/main/database/<YEAR>/<CVE-ID>.json"
+   curl -sf -m 30 "https://raw.githubusercontent.com/massyn/nvd-cve/refs/heads/main/database/<YEAR>/<N>xxx/<CVE-ID>.json"
    ```
+
+   `<N>` is the sequence number (the third part of the ID) divided by 1000, rounded down:
+   `CVE-2026-0006` is in `0xxx/`, `CVE-2026-1023` in `1xxx/` and `CVE-2026-97861` in `97xxx/`.
 
    The record is the top-level `cve` object, in the same schema as the NVD API. The mirror can lag
    behind NVD, so note in the document which source was used and its `lastModified`.
